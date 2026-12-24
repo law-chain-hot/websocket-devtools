@@ -112,15 +112,39 @@
   }
 
   function isBase64String(str) {
-    if (!str || str.length < 4) return false;
-    const base64Pattern = /^[A-Za-z0-9+/]*={0,2}$/;
-    return base64Pattern.test(str) && str.length % 4 === 0;
+    if (!str || str.length < 4 || str.length % 4 !== 0) return false;
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(str)) return false;
+
+    const hasBase64Punctuation = /[+/=]/.test(str);
+    if (!hasBase64Punctuation) {
+      // Plain alphanumeric strings like "ping", "pong", "test", or CamelCase tokens
+      // are almost always text protocol messages, not Base64 binary payloads.
+      if (str.length < 16) return false;
+      if (!(/[A-Za-z]/.test(str) && /[0-9]/.test(str))) return false;
+    }
+
+    try {
+      atob(str);
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   function isHexString(str) {
     if (!str || str.length < 2) return false;
-    const cleanStr = str.replace(/^(0x|\\x)/i, '');
-    return cleanStr.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(cleanStr);
+    const hasHexPrefix = /^(0x|\\x)/i.test(str);
+    const cleanStr = hasHexPrefix ? str.slice(2) : str;
+    if (cleanStr.length < 2 || cleanStr.length % 2 !== 0) return false;
+    if (!/^[0-9a-fA-F]+$/.test(cleanStr)) return false;
+
+    if (!hasHexPrefix) {
+      // Avoid misclassifying plain numbers ("1234") or English words ("cafe", "deadbeef").
+      if (cleanStr.length < 16) return false;
+      if (!(/[0-9]/.test(cleanStr) && /[a-fA-F]/.test(cleanStr))) return false;
+    }
+
+    return true;
   }
 
   function hexToBytes(hex) {
